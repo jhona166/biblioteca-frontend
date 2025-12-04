@@ -1,0 +1,304 @@
+/* Layout principal */
+.login-layout {
+  width: 100%;
+  height: 100vh;
+  display: flex;
+  background: #ffffff;
+}
+
+/* COLUMNA IZQUIERDA */
+.login-left {
+  flex: 1;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  padding: 32px 40px;
+  background: #ffffff;
+}
+
+.login-left-inner {
+  width: 100%;
+  max-width: 430px;
+}
+
+/* Logo */
+.logo-wrapper {
+  margin-bottom: 24px;
+  display: flex;
+  justify-content: flex-start;
+}
+
+.logo-icon {
+  width: 56px;
+  height: 56px;
+  border-radius: 18px;
+  background: #2563eb;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 26px;
+}
+
+/* Bienvenida */
+.welcome-block {
+  margin-bottom: 18px;
+}
+
+.welcome-title {
+  margin: 0;
+  font-size: 1.8rem;
+  font-weight: 700;
+  color: #111827;
+}
+
+.welcome-subtitle {
+  margin: 4px 0 0 0;
+  color: #6b7280;
+  font-size: 0.9rem;
+}
+
+/* Card login */
+.login-card {
+  margin-top: 16px;
+  padding: 22px 24px 18px 24px;
+  border-radius: 16px;
+  border: 1px solid #e5e7eb;
+  box-shadow: 0 8px 20px rgba(15, 23, 42, 0.06);
+  background: #ffffff;
+}
+
+.card-title {
+  margin: 0 0 4px 0;
+  font-size: 1rem;
+  font-weight: 700;
+  color: #111827;
+}
+
+.card-subtitle {
+  margin: 0 0 14px 0;
+  font-size: 0.8rem;
+  color: #6b7280;
+}
+
+/* Campos */
+.campo {
+  display: flex;
+  flex-direction: column;
+  margin-bottom: 12px;
+  font-size: 0.85rem;
+}
+
+.label-text {
+  font-weight: 600;
+  margin-bottom: 4px;
+  color: #000;
+}
+
+.campo input {
+  padding: 8px 10px;
+  border-radius: 10px;
+  border: 1px solid #e5e7eb;
+  background: #f9fafb;
+  font-size: 0.87rem;
+}
+
+.campo input:focus {
+  outline: none;
+  border-color: #111827;
+}
+
+/* Recordarme + olvidar */
+.row-between {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-top: 4px;
+  margin-bottom: 14px;
+}
+
+.remember-me {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.78rem;
+  color: #4b5563;
+}
+
+.remember-me input {
+  width: 14px;
+  height: 14px;
+}
+
+.link-button {
+  background: none;
+  border: none;
+  padding: 0;
+  font-size: 0.78rem;
+  color: #4b5563;
+  cursor: pointer;
+}
+
+/* Botones principales */
+.btn-row {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 14px;
+}
+
+.btn-primario,
+.btn-secundario {
+  flex: 1;
+  padding: 8px 10px;
+  border-radius: 8px;
+  border: 1px solid transparent;
+  font-size: 0.85rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.btn-primario {
+  background: #020617;
+  color: #ffffff;
+}
+
+.btn-secundario {
+  background: #f9fafb;
+  color: #111827;
+  border-color: #e5e7eb;
+}
+
+/* Divisor */
+.divider {
+  position: relative;
+  text-align: center;
+  margin: 8px 0 10px 0;
+}
+
+.divider span {
+  display: inline-block;
+  padding: 0 10px;
+  font-size: 0.7rem;
+  color: #9ca3af;
+  background: #ffffff;
+}
+
+.divider::before {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: 0;
+  right: 0;
+  height: 1px;
+  background: #e5e7eb;
+  z-index: -1;
+}
+
+/* Botones sociales */
+.social-row {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.btn-social {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 7px 8px;
+  border-radius: 8px;
+  border: 1px solid #e5e7eb;
+  background: #f9fafb;
+  font-size: 0.8rem;
+  cursor: pointer;
+}
+
+.social-circle {
+  width: 18px;
+  height: 18px;
+  border-radius: 999px;
+  background: #111827;
+  color: #ffffff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.6rem;
+}
+
+/* No cuenta + terminos */
+.no-account {
+  font-size: 0.78rem;
+  text-align: center;
+  margin: 4px 0 4px 0;
+  color: #4b5563;
+}
+
+.link-strong {
+  color: #111827;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.terms-text {
+  margin-top: 6px;
+  font-size: 0.68rem;
+  color: #9ca3af;
+}
+
+/* COLUMNA DERECHA */
+.login-right {
+  flex: 1;
+  position: relative;
+  background-image: url("/src/assets/biblioteca.jpg"); /* cambia la ruta si usas otra */
+  background-size: cover;
+  background-position: center;
+}
+
+.login-right-overlay {
+  width: 100%;
+  height: 100%;
+  background: linear-gradient(
+    to top,
+    rgba(15, 23, 42, 0.85),
+    rgba(15, 23, 42, 0.4)
+  );
+  display: flex;
+  align-items: flex-end;
+  padding: 24px 36px;
+  box-sizing: border-box;
+}
+
+.right-content h2 {
+  margin: 0 0 4px 0;
+  color: #ffffff;
+  font-size: 1.4rem;
+}
+
+.right-content p {
+  margin: 0;
+  color: #e5e7eb;
+  font-size: 0.8rem;
+  max-width: 420px;
+}
+
+/* 📱 RESPONSIVO: en móviles ocultamos la imagen y dejamos solo el login */
+@media (max-width: 900px) {
+  .login-layout {
+    flex-direction: column;
+  }
+
+  .login-left {
+    flex: none;
+    width: 100%;
+    padding: 24px 16px;
+  }
+
+  .login-right {
+    display: none;
+  }
+
+  .login-left-inner {
+    max-width: 100%;
+  }
+}
