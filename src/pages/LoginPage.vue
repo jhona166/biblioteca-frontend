@@ -1,6 +1,6 @@
 <template>
   <LoginComponente/>
-
+ 
 </template>
 
 <script>

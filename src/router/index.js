@@ -1,20 +1,14 @@
-import { createRouter, createWebHistory } from 'vue-router';
-import RegistroUserPage from '../pages/RegistroUserPage.vue';
-import LoginPage from '../pages/LoginPage.vue';
+import { createRouter, createWebHistory } from "vue-router";
+
+import PrincipalPage from "../pages/PrincipalPage.vue";
+import LoginPage from "../pages/LoginPage.vue";
+import RegistroUserPage from "../pages/RegistroUserPage.vue";
 
 const routes = [
-  {
-    path: '/',
-    redirect: '/registro', 
-  },
-  {
-    path: '/registro',
-    component: RegistroUserPage,
-  },
-  {
-    path: '/login',
-    component: LoginPage,
-  },
+  { path: "/", redirect: "/home" },
+  { path: "/home", component: PrincipalPage },
+  { path: "/login", component: LoginPage },
+  { path: "/registro", component: RegistroUserPage },
 ];
 
 const router = createRouter({
