@@ -5,19 +5,18 @@
       ☰
     </button>
 
-    <!-- Overlay -->
+    <!-- Overlay menú -->
     <div v-if="menuAbierto" class="overlay" @click="cerrarMenu"></div>
 
     <!-- Menú Lateral -->
     <aside :class="['sidebar', { open: menuAbierto }]">
-       <nav class="menu-content">
+      <nav class="menu-content">
         <router-link to="/home" @click="cerrarMenu">Inicio</router-link>
         <router-link to="/ruta-aprendizaje" @click="cerrarMenu">Ruta de aprendizaje</router-link>
         <router-link to="/proyectos" @click="cerrarMenu">Proyectos</router-link>
         <router-link to="/servicios" @click="cerrarMenu">Servicios</router-link>
         <router-link to="/contacto" @click="cerrarMenu">Contacto</router-link>
       </nav>
-
     </aside>
 
     <!-- Contenido -->
@@ -102,7 +101,11 @@
           </p>
 
           <ul v-else class="lista-resultados">
-            <li v-for="recurso in resultadosInternos" :key="recurso.id" class="card-recurso">
+            <li
+              v-for="recurso in resultadosInternos"
+              :key="recurso.id"
+              class="card-recurso"
+            >
               <h3>{{ recurso.titulo }}</h3>
 
               <p class="recurso-meta">
@@ -130,7 +133,11 @@
           <p v-if="cargandoOpenAlex" class="texto-vacio">Consultando OpenAlex...</p>
 
           <ul v-if="resultadosOpenAlex.length" class="lista-resultados">
-            <li v-for="paper in resultadosOpenAlex" :key="paper.doi || paper.title" class="card-recurso">
+            <li
+              v-for="paper in resultadosOpenAlex"
+              :key="paper.doi || paper.title"
+              class="card-recurso"
+            >
               <h3>{{ paper.title }}</h3>
 
               <p class="recurso-meta">
@@ -139,7 +146,10 @@
               </p>
 
               <div class="recurso-acciones">
-                <button v-if="paper.landingPageUrl" @click="abrirUrl(paper.landingPageUrl)">
+                <button
+                  v-if="paper.landingPageUrl"
+                  @click="abrirUrl(paper.landingPageUrl)"
+                >
                   Ver en OpenAlex
                 </button>
                 <button v-if="paper.pdfUrl" @click="abrirUrl(paper.pdfUrl)">
@@ -149,10 +159,69 @@
             </li>
           </ul>
 
-          <p v-else class="texto-vacio">No se encontraron papers externos para esta búsqueda.</p>
+          <p v-else class="texto-vacio">
+            No se encontraron papers externos para esta búsqueda.
+          </p>
         </section>
       </div>
     </div>
+
+    <!-- ===================== CHAT FLOTANTE ===================== -->
+    <!-- Botón flotante -->
+    <button class="chat-fab" @click="toggleChat" aria-label="Abrir chat">
+      💬
+    </button>
+
+    <!-- Overlay del chat -->
+    <div v-if="chatAbierto" class="chat-overlay" @click.self="cerrarChat">
+      <div class="chat-window" role="dialog" aria-modal="true" aria-label="Chatbot">
+        <!-- Header -->
+        <div class="chat-header">
+          <div class="chat-title">
+            <span class="chat-dot"></span>
+            <div>
+              <strong>Asistente</strong>
+              <div class="chat-sub">Chatbot (próximo: Ollama)</div>
+            </div>
+          </div>
+
+          <button class="chat-close" @click="cerrarChat" aria-label="Cerrar chat">
+            ✕
+          </button>
+        </div>
+
+        <!-- Body -->
+        <div class="chat-body" ref="chatBody">
+          <div v-if="mensajes.length === 0" class="chat-empty">
+            Escribe tu pregunta y presiona Enviar.
+          </div>
+
+          <div
+            v-for="(m, idx) in mensajes"
+            :key="idx"
+            class="chat-msg"
+            :class="m.rol === 'user' ? 'from-user' : 'from-bot'"
+          >
+            <div class="chat-bubble">{{ m.texto }}</div>
+          </div>
+        </div>
+
+        <!-- Footer -->
+        <div class="chat-footer">
+          <input
+            v-model="chatInput"
+            type="text"
+            class="chat-input"
+            placeholder="Escribe un mensaje..."
+            @keyup.enter="enviarChat"
+          />
+          <button class="chat-send" @click="enviarChat" :disabled="!chatInput.trim()">
+            Enviar
+          </button>
+        </div>
+      </div>
+    </div>
+    <!-- ========================================================= -->
   </div>
 </template>
 
@@ -175,7 +244,7 @@ export default {
         topicId: null,
         nivel: "",
         tipo: "",
-        anio: ""
+        anio: "",
       },
 
       añosDisponibles: Array.from({ length: 15 }, (_, i) => 2024 - i),
@@ -187,6 +256,11 @@ export default {
       busquedaRealizada: false,
       errorMsg: "",
       usuarioId: 1,
+
+      // ===== CHAT =====
+      chatAbierto: false,
+      chatInput: "",
+      mensajes: [],
     };
   },
 
@@ -196,16 +270,6 @@ export default {
     },
     cerrarMenu() {
       this.menuAbierto = false;
-    },
-
-    // ✅ navegación real
-    irInicio() {
-      this.cerrarMenu();
-      this.$router.push("/home");
-    },
-    irRutaAprendizaje() {
-      this.cerrarMenu();
-      this.$router.push("/ruta-aprendizaje");
     },
 
     resumenCorto(t) {
@@ -274,6 +338,37 @@ export default {
       } catch (e) {
         console.error("Error registrando click:", e);
       }
+    },
+
+    // ================= CHAT (UI por ahora) =================
+    toggleChat() {
+      this.chatAbierto = !this.chatAbierto;
+      if (this.chatAbierto) this.$nextTick(() => this.scrollChatAbajo());
+    },
+
+    cerrarChat() {
+      this.chatAbierto = false;
+    },
+
+    enviarChat() {
+      const texto = this.chatInput.trim();
+      if (!texto) return;
+
+      this.mensajes.push({ rol: "user", texto });
+      this.chatInput = "";
+
+      // Respuesta mock (luego se cambia por axios al backend)
+      this.mensajes.push({
+        rol: "assistant",
+        texto: "✅ Listo. En el siguiente paso conectamos esto con Ollama.",
+      });
+
+      this.$nextTick(() => this.scrollChatAbajo());
+    },
+
+    scrollChatAbajo() {
+      const el = this.$refs.chatBody;
+      if (el) el.scrollTop = el.scrollHeight;
     },
   },
 };
