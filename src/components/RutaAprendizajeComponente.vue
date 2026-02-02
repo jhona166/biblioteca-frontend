@@ -9,11 +9,11 @@
     <!-- Sidebar -->
     <aside :class="['sidebar', { open: menuAbierto }]">
       <nav class="menu-content">
-        <a href="#" @click.prevent="goTo('/home')">Inicio</a>
-        <a href="#" class="active" @click.prevent="goTo('/ruta-aprendizaje')">Ruta de aprendizaje</a>
-        <a href="#" @click.prevent="cerrarMenu">Proyectos</a>
-        <a href="#" @click.prevent="cerrarMenu">Servicios</a>
-        <a href="#" @click.prevent="cerrarMenu">Contacto</a>
+        <router-link to="/home" @click="cerrarMenu">Inicio</router-link>
+        <router-link to="/ruta-aprendizaje" @click="cerrarMenu">Ruta de aprendizaje</router-link>
+        <router-link to="/proyectos" @click="cerrarMenu">Proyectos</router-link>
+        <router-link to="/servicios" @click="cerrarMenu">Servicios</router-link>
+        <router-link to="/contacto" @click="cerrarMenu">Contacto</router-link>
       </nav>
     </aside>
 
@@ -25,9 +25,7 @@
           <div class="hero-top">
             <div>
               <h1 class="hero-title">Ruta de aprendizaje</h1>
-              <p class="hero-sub">
-                Selecciona un semestre y revisa tus asignaturas.
-              </p>
+              <p class="hero-sub">Selecciona un semestre y revisa tus asignaturas.</p>
             </div>
 
             <div class="hero-actions">
@@ -53,7 +51,7 @@
               @click="semestreActivo = s.key"
               type="button"
             >
-              <span class="seg-label">Sem {{ s.num }}</span>
+              <span class="seg-label">Semestre {{ s.num }}</span>
               <span class="seg-count">{{ conteoPorSemestre(s.key) }}</span>
             </button>
           </div>
@@ -75,11 +73,7 @@
 
         <!-- Grid -->
         <section v-else class="grid-materias">
-          <article
-            v-for="m in materiasFiltradas"
-            :key="m.id"
-            class="materia-card"
-          >
+          <article v-for="m in materiasFiltradas" :key="m.id" class="materia-card">
             <div class="card-head">
               <span class="badge">Obligatoria</span>
               <span class="codigo">{{ m.codigo }}</span>
@@ -92,8 +86,17 @@
             </div>
 
             <div class="card-foot">
-              <button class="btn-detalles" @click="abrirDetalles(m)" type="button">
-                Ver detalles
+              <button
+                class="btn-detalles"
+                @click="abrirDetalles(m)"
+                type="button"
+                :disabled="cargandoDetalle && materiaSeleccionada?.id === m.id"
+              >
+                {{
+                  cargandoDetalle && materiaSeleccionada?.id === m.id
+                    ? "Cargando..."
+                    : "Ver detalles"
+                }}
                 <span class="arrow">→</span>
               </button>
             </div>
@@ -109,6 +112,7 @@
 
       <!-- Modal -->
       <div v-if="modalAbierto" class="modal-backdrop" @click="cerrarModal"></div>
+
       <div v-if="modalAbierto" class="modal" role="dialog" aria-modal="true">
         <div class="modal-header">
           <div class="modal-title-wrap">
@@ -125,14 +129,19 @@
         <div class="modal-body">
           <p class="section-title">Descripción</p>
 
-          <ul
-            v-if="Array.isArray(materiaSeleccionada?.descripcion) && materiaSeleccionada.descripcion.length"
-            class="desc-list"
-          >
-            <li v-for="(d, i) in materiaSeleccionada.descripcion" :key="i">{{ d }}</li>
+          <!-- ✅ Si viene como lista -->
+          <ul v-if="descripcionLista.length" class="desc-list">
+            <li v-for="(d, i) in descripcionLista" :key="i">{{ d }}</li>
           </ul>
 
-          <p v-else class="muted">No hay descripción registrada para esta asignatura.</p>
+          <!-- ✅ Si viene como texto -->
+          <p v-else-if="descripcionTexto" class="desc-text">
+            {{ descripcionTexto }}
+          </p>
+
+          <p v-else class="muted">
+            No hay descripción registrada para esta asignatura.
+          </p>
         </div>
       </div>
     </main>
@@ -140,16 +149,23 @@
 </template>
 
 <script>
-import { obtenerTodosFachada } from "../client/Materias";
+import { RouterLink } from "vue-router";
+import {
+  obtenerTodosFachada,
+  obtenerPorIdFachada,
+  normalizarDescripcion,
+} from "../client/Materias";
 
 export default {
   name: "RutaAprendizajeComponente",
+  components: { RouterLink },
 
   data() {
     return {
       menuAbierto: false,
       materias: [],
       cargando: false,
+      cargandoDetalle: false,
       errorMsg: "",
 
       semestreActivo: "PRIMERO",
@@ -191,6 +207,26 @@ export default {
         return nombre.includes(q) || codigo.includes(q);
       });
     },
+
+    // ✅ Normaliza SIEMPRE para el modal (lista o texto)
+    descripcionLista() {
+      const desc = this.materiaSeleccionada?.descripcion;
+      const out = normalizarDescripcion(desc);
+      return Array.isArray(out) ? out : [];
+    },
+
+    descripcionTexto() {
+      const desc = this.materiaSeleccionada?.descripcion;
+      const out = normalizarDescripcion(desc);
+      return typeof out === "string" ? out : "";
+    },
+  },
+
+  watch: {
+    // ✅ cierra menú cuando cambia ruta
+    $route() {
+      this.menuAbierto = false;
+    },
   },
 
   methods: {
@@ -199,19 +235,6 @@ export default {
     },
     cerrarMenu() {
       this.menuAbierto = false;
-    },
-    goTo(path) {
-      this.cerrarMenu();
-      this.$router.push(path);
-    },
-
-    abrirDetalles(m) {
-      this.materiaSeleccionada = m;
-      this.modalAbierto = true;
-    },
-    cerrarModal() {
-      this.modalAbierto = false;
-      this.materiaSeleccionada = null;
     },
 
     conteoPorSemestre(key) {
@@ -234,6 +257,43 @@ export default {
       } finally {
         this.cargando = false;
       }
+    },
+
+    // ✅ CLAVE: trae detalle por ID (incluye descripción real)
+    async abrirDetalles(m) {
+      this.modalAbierto = true;
+      this.materiaSeleccionada = m; // muestra rápido
+      this.cargandoDetalle = true;
+
+      try {
+        const detalle = await obtenerPorIdFachada(m.id);
+
+        // ✅ Normaliza posibles nombres de campo del backend
+        const descripcion =
+          detalle?.descripcion ??
+          detalle?.asig_descripcion ??
+          detalle?.asigDescripcion ??
+          detalle?.descripcionAsignatura ??
+          detalle?.descripcion_asignatura ??
+          detalle?.detalles ??
+          m?.descripcion ??
+          null;
+
+        this.materiaSeleccionada = {
+          ...m,
+          ...detalle,
+          descripcion,
+        };
+      } catch (e) {
+        console.error("Error obteniendo detalle:", e);
+      } finally {
+        this.cargandoDetalle = false;
+      }
+    },
+
+    cerrarModal() {
+      this.modalAbierto = false;
+      this.materiaSeleccionada = null;
     },
   },
 

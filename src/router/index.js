@@ -11,8 +11,13 @@ const routes = [
   { path: "/login", component: LoginPage },
   { path: "/registro", component: RegistroUserPage },
 
-  // ✅ nueva ruta
+  // ✅ ESTA ES LA IMPORTANTE
   { path: "/ruta-aprendizaje", component: RutaAprendizajePage },
+
+  // (Opcional) placeholders si todavía no tienes estas páginas:
+  // { path: "/proyectos", component: () => import("../pages/ProyectosPage.vue") },
+   //{ path: "/servicios", component: () => import("../pages/ServiciosPage.vue") },
+   //{ path: "/contacto", component: () => import("../pages/ContactoPage.vue") },
 ];
 
 export default createRouter({
