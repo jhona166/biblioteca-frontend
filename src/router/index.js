@@ -8,7 +8,7 @@ import RutaAprendizajePage from "../pages/RutaAprendizajePage.vue";
 import { sesionActiva } from "../client/UserClient"; // ✅ de tu UserClient
 
 const routes = [
-  { path: "/", redirect: "/home" },
+  { path: "/", redirect: "/login" },
 
   // públicas
   { path: "/login", component: LoginPage, meta: { public: true } },
