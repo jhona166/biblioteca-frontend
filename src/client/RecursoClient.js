@@ -34,6 +34,38 @@ const obtenerRecientes = async () => {
   return response.data;
 };
 
+// Obtener recursos por materia
+const obtenerRecursosPorMateria = async (materiaId) => {
+  try {
+    const response = await axios.get(`${API_BASE}/por-materia`, {
+      params: { materiaId },
+      timeout: 10000,
+    });
+    return response.data || [];
+  } catch (e) {
+    console.error("Error obteniendo recursos por materia:", e);
+    return [];
+  }
+};
+
+// Guardar un recurso (por ejemplo, desde OpenAlex)
+const guardarRecurso = async (recurso) => {
+  try {
+    const response = await axios.post(API_BASE, null, {
+      params: recurso,
+      timeout: 10000,
+    });
+    return response.data;
+  } catch (e) {
+    // Lanzar un error normalizado para que el componente lo muestre
+    const serverData = e?.response?.data;
+    const message = serverData || e.message || "Network Error";
+    const err = new Error(typeof message === "string" ? message : JSON.stringify(message));
+    err.original = e;
+    throw err;
+  }
+};
+
 // ================== FACHADAS ================== //
 
 export const buscarRecursosFachada = async (params) => {
@@ -46,4 +78,8 @@ export const obtenerRecomendadosFachada = async (usuarioId) => {
 
 export const obtenerRecientesFachada = async () => {
   return await obtenerRecientes();
+};
+
+export const guardarRecursoFachada = async (recurso) => {
+  return await guardarRecurso(recurso);
 };

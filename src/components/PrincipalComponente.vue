@@ -13,10 +13,9 @@
       <nav class="menu-content">
         <router-link to="/home">Inicio</router-link>
         <router-link to="/ruta-aprendizaje">Ruta de aprendizaje</router-link>
-         <router-link to="/ayuda">Ayuda</router-link>
+        <router-link to="/historial">Historial</router-link>
+        
         <router-link to="/Contacto">Contacto</router-link>
-        
-        
       </nav>
     </aside>
 
@@ -167,12 +166,102 @@
                 <button v-if="paper.pdfUrl" @click="abrirUrl(paper.pdfUrl)">
                   Descargar PDF
                 </button>
+
+                <!-- (Esto ya lo tienes, lo dejo igual) -->
+                <button
+                  @click="guardarPaper(paper)"
+                  :disabled="savingExternos.has(keyForPaper(paper)) || savedExternos.has(keyForPaper(paper))"
+                >
+                  {{
+                    savedExternos.has(keyForPaper(paper))
+                      ? 'Guardado'
+                      : (savingExternos.has(keyForPaper(paper)) ? 'Guardando...' : 'Guardar')
+                  }}
+                </button>
               </div>
             </li>
           </ul>
 
           <p v-else class="texto-vacio">No se encontraron papers externos para esta búsqueda.</p>
+
+          <!-- ✅ BOTÓN CARGAR MÁS -->
+          <div v-if="resultadosOpenAlex.length" style="display:flex; justify-content:center; margin-top:16px;">
+            <button
+              v-if="openAlexHasNext"
+              @click="cargarMasOpenAlex"
+              :disabled="cargandoMasOpenAlex || cargandoOpenAlex"
+              style="padding:10px 16px; border-radius:8px; border:1px solid #e5e7eb; background:#fff; cursor:pointer;"
+            >
+              {{ cargandoMasOpenAlex ? "Cargando..." : "Cargar más" }}
+            </button>
+
+            <div v-else style="color:#6b7280; font-size:0.9rem;">
+              No hay más resultados.
+            </div>
+          </div>
         </section>
+
+        <!-- Ollama bottom panel -->
+        <section class="ollama-section">
+          <OllamaComponente />
+        </section>
+      </div>
+    </div>
+
+    <!-- Modal: Seleccionar Semestre y Materia para guardar Paper -->
+    <div v-if="modalSeleccionarMateria" class="modal-overlay" @click.self="cancelarGuardarPaper">
+      <div class="modal-contenido">
+        <h2>Guardando en tu Ruta de Aprendizaje</h2>
+
+        <!-- Sección 1: Seleccionar Semestre -->
+        <div class="modal-seccion">
+          <h3>Paso 1: Selecciona el Semestre</h3>
+          <div class="semestres-lista">
+            <button
+              v-for="semestre in semestres"
+              :key="semestre.key"
+              class="semestre-item"
+              :class="{ activo: semestreSeleccionado === semestre.key }"
+              @click="semestreSeleccionado = semestre.key"
+            >
+              Semestre {{ semestre.num }}
+            </button>
+          </div>
+        </div>
+
+        <!-- Sección 2: Seleccionar Materia -->
+        <div class="modal-seccion">
+          <h3>Paso 2: Selecciona la Materia</h3>
+          <div v-if="!semestreSeleccionado" class="texto-ayuda">
+            Elige un semestre primero
+          </div>
+          <div v-else class="materias-lista">
+            <div v-if="filtrarMateriasActuales().length === 0" class="sin-items">
+              No hay materias disponibles para este semestre.
+            </div>
+            <button
+              v-for="materia in filtrarMateriasActuales()"
+              :key="materia.id"
+              class="materia-item"
+              :class="{ activa: materiaSeleccionada?.id === materia.id }"
+              @click="materiaSeleccionada = materia"
+            >
+              <span class="materia-nombre">{{ materia.nombre }}</span>
+              <span class="materia-codigo">({{ materia.codigo }})</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="modal-acciones">
+          <button class="btn-cancelar" @click="cancelarGuardarPaper">Cancelar</button>
+          <button
+            class="btn-confirmar"
+            :disabled="!semestreSeleccionado || !materiaSeleccionada"
+            @click="confirmarGuardarPaper"
+          >
+            Guardar
+          </button>
+        </div>
       </div>
     </div>
   </div>
@@ -180,12 +269,19 @@
 
 <script>
 import axios from "axios";
+import "../styles/Principal.css";
+import OllamaComponente from "./OllamaComponente.vue";
+import { guardarRecursoFachada } from "../client/RecursoClient.js";
+import { obtenerTodosFachada } from "../client/Materias.js";
 
 const API_BUSQUEDA_INTELIGENTE = "http://localhost:8080/api/busqueda/inteligente";
-const API_OPENALEX_CARDS = "http://localhost:8080/api/openalex/cards";
+const API_OPENALEX_PAGED = "http://localhost:8080/api/openalex/cards-paged"; // ✅ NUEVO
 
 export default {
   name: "PrincipalComponente",
+  components: {
+    OllamaComponente,
+  },
 
   data() {
     return {
@@ -209,13 +305,36 @@ export default {
       busquedaRealizada: false,
       errorMsg: "",
       usuarioId: 1,
+
+      // ✅ PAGINACIÓN OPENALEX
+      openAlexPage: 1,
+      openAlexHasNext: false,
+      cargandoMasOpenAlex: false,
+
       // ===== FAVORITOS =====
       favoritosInternos: new Set(),
       favoritosExternos: new Map(),
+
+      // Recursos externos guardados / en proceso
+      savedExternos: new Set(),
+      savingExternos: new Set(),
+
+      // Modal para seleccionar materia
+      modalSeleccionarMateria: false,
+      todasLasMaterias: [],
+      semestreSeleccionado: null,
+      paperEnCurso: null,
+      materiaSeleccionada: null,
+      semestres: [
+        { key: "PRIMERO", num: 1 },
+        { key: "SEGUNDO", num: 2 },
+        { key: "TERCERO", num: 3 },
+        { key: "CUARTO", num: 4 },
+        { key: "QUINTO", num: 5 },
+      ],
     };
   },
 
-  // ✅ CIERRA EL MENÚ AUTOMÁTICO CUANDO CAMBIA LA RUTA (esto arregla el “no vale” en muchos casos)
   watch: {
     $route() {
       this.menuAbierto = false;
@@ -238,11 +357,10 @@ export default {
       if (url) window.open(url, "_blank");
     },
 
-    // ===== FAVORITOS =====
+    // ===== FAVORITOS (se queda igual) =====
     esFavorito(recursoId) {
       return this.favoritosInternos.has(recursoId);
     },
-
     toggleFavorito(recursoId) {
       if (this.favoritosInternos.has(recursoId)) {
         this.favoritosInternos.delete(recursoId);
@@ -251,11 +369,9 @@ export default {
       }
       this.guardarFavoritos();
     },
-
     esFavoritoExterno(key) {
       return this.favoritosExternos.has(key);
     },
-
     toggleFavoritoExterno(key, titulo) {
       if (this.favoritosExternos.has(key)) {
         this.favoritosExternos.delete(key);
@@ -264,7 +380,6 @@ export default {
       }
       this.guardarFavoritos();
     },
-
     guardarFavoritos() {
       const data = {
         internos: Array.from(this.favoritosInternos),
@@ -272,7 +387,6 @@ export default {
       };
       localStorage.setItem("bibliotecaFavoritos", JSON.stringify(data));
     },
-
     cargarFavoritos() {
       const data = localStorage.getItem("bibliotecaFavoritos");
       if (data) {
@@ -305,18 +419,51 @@ export default {
       }
     },
 
-    async buscarOpenAlex() {
+    // ✅ NUEVO: Cargar página específica de OpenAlex
+    async fetchOpenAlexPage(page, append = false) {
       try {
-        const resp = await axios.get(API_OPENALEX_CARDS, {
+        const resp = await axios.get(API_OPENALEX_PAGED, {
           params: {
             q: this.searchText,
-            anio: this.filtros.anio || null,
+            page: page,
           },
         });
 
-        this.resultadosOpenAlex = resp.data || [];
+        const items = resp.data?.items || [];
+        const hasNext = !!resp.data?.hasNext;
+
+        if (append) {
+          this.resultadosOpenAlex = [...this.resultadosOpenAlex, ...items];
+        } else {
+          this.resultadosOpenAlex = items;
+        }
+
+        this.openAlexPage = resp.data?.page || page;
+        this.openAlexHasNext = hasNext;
       } catch (e) {
-        console.error("Error OpenAlex:", e);
+        console.error("Error OpenAlex paginado:", e?.response?.data || e.message || e);
+      }
+    },
+
+    // ✅ Buscar OpenAlex (siempre reinicia a página 1)
+    async buscarOpenAlex() {
+      this.openAlexPage = 1;
+      this.openAlexHasNext = false;
+      this.resultadosOpenAlex = [];
+
+      await this.fetchOpenAlexPage(1, false);
+    },
+
+    // ✅ Botón "Cargar más"
+    async cargarMasOpenAlex() {
+      if (!this.openAlexHasNext) return;
+
+      this.cargandoMasOpenAlex = true;
+      try {
+        const nextPage = (this.openAlexPage || 1) + 1;
+        await this.fetchOpenAlexPage(nextPage, true);
+      } finally {
+        this.cargandoMasOpenAlex = false;
       }
     },
 
@@ -345,415 +492,152 @@ export default {
         console.error("Error registrando click:", e);
       }
     },
-    mounted() {
-      this.cargarFavoritos();
+
+    // === lo demás lo dejas igual (guardar paper, modal, etc.) ===
+    keyForPaper(paper) {
+      return paper.doi || paper.title || JSON.stringify(paper);
     },
+
+    async abrirModalGuardarPaper(paper) {
+      const key = this.keyForPaper(paper);
+      if (this.savedExternos.has(key) || this.savingExternos.has(key)) return;
+
+      this.paperEnCurso = paper;
+      this.semestreSeleccionado = null;
+      this.materiaSeleccionada = null;
+      await this.cargarMateriasDelNivel();
+      this.modalSeleccionarMateria = true;
+    },
+
+    async cargarMateriasDelNivel() {
+      try {
+        this.todasLasMaterias = await obtenerTodosFachada();
+      } catch (e) {
+        console.error("Error cargando materias:", e);
+        this.todasLasMaterias = [];
+      }
+    },
+
+    filtrarMateriasActuales() {
+      const semestreKey = this.semestreSeleccionado;
+      if (!semestreKey) return [];
+
+      return this.todasLasMaterias.filter((m) => {
+        const nivel = (m.nivel || "").toString().trim().toUpperCase();
+        return nivel === semestreKey;
+      });
+    },
+
+    async confirmarGuardarPaper() {
+      if (!this.paperEnCurso) return;
+      if (!this.materiaSeleccionada) {
+        alert("Por favor selecciona una materia");
+        return;
+      }
+
+      this.modalSeleccionarMateria = false;
+      const key = this.keyForPaper(this.paperEnCurso);
+      this.savingExternos.add(key);
+
+      const paper = this.paperEnCurso;
+      const recursoPayload = {
+        titulo: paper.title || paper.display_name || "",
+        autores: (paper.authors || []).map((a) => a.display_name).join(", ") || paper.authorship || "",
+        anio: paper.year || paper.publication_year || null,
+        doi: paper.doi || null,
+        url: paper.landingPageUrl || paper.id || null,
+        urlArchivo: paper.pdfUrl || null,
+        url_archivo: paper.pdfUrl || null,
+        pdfUrl: paper.pdfUrl || null,
+        resumen: paper.abstract || paper.abstract_inverted || paper.summary || "",
+        tipo: "PAPER",
+        fuente: "OPENALEX",
+        usuarioId: this.usuarioId,
+        materiaId: this.materiaSeleccionada.id,
+        semestreId: this.semestreSeleccionado,
+        openAlexRaw: paper,
+      };
+
+      try {
+        const resp = await guardarRecursoFachada(recursoPayload);
+        if (resp) {
+          this.savedExternos.add(key);
+          this.persistirGuardados();
+        }
+      } catch (e) {
+        console.error("Error guardando recurso externo:", e?.response?.data || e.message || e);
+      } finally {
+        this.savingExternos.delete(key);
+        this.paperEnCurso = null;
+      }
+    },
+
+    cancelarGuardarPaper() {
+      this.modalSeleccionarMateria = false;
+      this.paperEnCurso = null;
+      this.semestreSeleccionado = null;
+      this.materiaSeleccionada = null;
+    },
+
+    async guardarPaper(paper) {
+      await this.abrirModalGuardarPaper(paper);
+    },
+
+    persistirGuardados() {
+      try {
+        localStorage.setItem("bibliotecaGuardados", JSON.stringify(Array.from(this.savedExternos)));
+      } catch (e) {
+        console.error("Error guardando lista local de guardados:", e);
+      }
+    },
+
+    cargarGuardados() {
+      try {
+        const raw = localStorage.getItem("bibliotecaGuardados");
+        if (raw) {
+          const arr = JSON.parse(raw);
+          this.savedExternos = new Set(arr || []);
+        }
+      } catch (e) {
+        console.error("Error cargando guardados locales:", e);
+      }
+    },
+  },
+
+  mounted() {
+    this.cargarFavoritos();
+    this.cargarGuardados();
   },
 };
 </script>
 
 <style scoped>
-/* ====== LAYOUT ====== */
-.principal-page {
-  position: relative;
-}
-
+/* ✅ Reserva espacio abajo (el panel mide 220px + margen) */
 .page-wrap {
-  transition: margin-left 0.25s ease;
+  padding-bottom: 270px;
 }
 
-/* Empuje a la derecha SOLO desktop */
-@media (min-width: 1024px) {
-  .page-wrap.with-sidebar {
-    margin-left: 280px;
-  }
-}
-
-/* ====== BOTÓN MENÚ ====== */
-.menu-btn {
-  position: fixed;
-  top: 16px;
-  left: 16px;
-  z-index: 4000;
-  border: none;
-  cursor: pointer;
-  font-size: 22px;
-  padding: 10px 12px;
-  border-radius: 10px;
-  background: #0f2a3b;
-  color: #fff;
-}
-
-/* ====== OVERLAY ====== */
-.overlay {
-  position: fixed;
-  inset: 0;
-  background: rgba(0, 0, 0, 0.35);
-  z-index: 2000;
-}
-
-/* ====== SIDEBAR ====== */
-.sidebar {
+/* ==================== MODAL SELECCIONAR MATERIA ==================== */
+.modal-overlay {
   position: fixed;
   top: 0;
   left: 0;
-  height: 100vh;
-  width: 280px;
-  background: #243746;
-  z-index: 3000;
-  transform: translateX(-100%);
-  transition: transform 0.25s ease;
-  padding-top: 70px;
-}
-
-.sidebar.open {
-  transform: translateX(0);
-}
-
-.menu-content {
-  display: flex;
-  flex-direction: column;
-}
-
-.menu-content a {
-  color: #fff;
-  text-decoration: none;
-  padding: 14px 18px;
-  font-size: 18px;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
-}
-
-.menu-content a:hover {
-  background: rgba(255, 255, 255, 0.08);
-}
-
-.menu-content a.router-link-active {
-  background: rgba(255, 255, 255, 0.12);
-}
-
-@media (max-width: 480px) {
-  .sidebar {
-    width: 82vw;
-    max-width: 320px;
-  }
-}
-
-/* ====== TU HOME ====== */
-.home-container {
-  min-height: 100vh;
-  max-width: 1120px;
-  margin: 0 auto;
-  padding: 3rem 1.5rem 4rem;
-  font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-  background: linear-gradient(180deg, #f9fafb 0%, #eef2ff 35%, #e0f2fe 70%, #f9fafb 100%);
-  color: #0f172a;
-}
-
-.home-header {
-  text-align: center;
-  margin-bottom: 2.5rem;
-}
-
-.home-header h1 {
-  font-size: clamp(2.2rem, 3vw, 3rem);
-  font-weight: 800;
-  margin: 0 0 0.75rem;
-  background: linear-gradient(90deg, #1d4ed8, #0ea5e9);
-  -webkit-background-clip: text;
-  color: transparent;
-}
-
-.subtitulo {
-  margin: 0;
-  font-size: 0.95rem;
-  color: #4b5563;
-}
-
-.buscador-section {
-  margin-bottom: 1.75rem;
-}
-
-.buscador-bar {
-  display: flex;
-  gap: 0.6rem;
-  align-items: center;
-  background-color: #ffffff;
-  padding: 0.6rem 0.7rem;
-  border-radius: 999px;
-  box-shadow: 0 14px 35px rgba(15, 23, 42, 0.08);
-}
-
-.buscador-bar input[type="text"] {
-  flex: 1;
-  border: none;
-  outline: none;
-  padding: 0.6rem 1rem;
-  border-radius: 999px;
-  font-size: 0.95rem;
-  background-color: transparent;
-  color: #0f172a;
-}
-
-.buscador-bar input::placeholder {
-  color: #9ca3af;
-}
-
-.buscador-bar button {
-  border: none;
-  outline: none;
-  padding: 0.55rem 1.4rem;
-  border-radius: 999px;
-  font-size: 0.9rem;
-  font-weight: 600;
-  cursor: pointer;
-  background: linear-gradient(135deg, #2563eb, #0ea5e9);
-  color: #ffffff;
-  transition: transform 0.15s ease, box-shadow 0.15s ease, opacity 0.15s ease;
-  box-shadow: 0 10px 20px rgba(37, 99, 235, 0.35);
-}
-
-.buscador-bar button:disabled {
-  opacity: 0.7;
-  cursor: default;
-  box-shadow: none;
-  transform: none;
-}
-
-.buscador-bar button:not(:disabled):hover {
-  transform: translateY(-1px);
-  box-shadow: 0 14px 28px rgba(37, 99, 235, 0.45);
-}
-
-.filtros-row {
-  margin-top: 1rem;
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.75rem 1.5rem;
-  align-items: center;
-}
-
-.filtros-row label {
-  font-size: 0.9rem;
-  color: #4b5563;
-  display: flex;
-  flex-direction: column;
-  gap: 0.25rem;
-}
-
-.filtros-row select {
-  min-width: 180px;
-  padding: 0.4rem 0.7rem;
-  border-radius: 999px;
-  border: 1px solid #cbd5f5;
-  background-color: #ffffff;
-  font-size: 0.9rem;
-  color: #111827;
-  outline: none;
-}
-
-.estado-section {
-  margin: 1.5rem 0 0.5rem;
-}
-
-.mensaje-error {
-  padding: 0.7rem 1rem;
-  border-radius: 0.75rem;
-  background-color: #fee2e2;
-  color: #b91c1c;
-  font-size: 0.9rem;
-}
-
-.texto-vacio {
-  font-size: 0.9rem;
-  color: #6b7280;
-}
-
-.resultados-section {
-  margin-top: 1.75rem;
-}
-
-.titulo-resultados {
-  margin: 0 0 0.75rem;
-  font-size: 1.1rem;
-  font-weight: 700;
-  color: #1f2937;
-}
-
-
-
-
-
-/* ====== GRID DE CARDS (3 columnas) ====== */
-.lista-resultados {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 1.6rem;               /* ✅ más separación */
-  align-items: stretch;
-}
-
-/* ✅ Ajuste tablet */
-@media (max-width: 1024px) {
-  .lista-resultados {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-}
-
-/* ✅ Ajuste móvil */
-@media (max-width: 640px) {
-  .lista-resultados {
-    grid-template-columns: 1fr;
-  }
-}
-
-/* ====== CARD BONITA ====== */
-.card-recurso {
-  background: rgba(255, 255, 255, 0.92);
-  border-radius: 18px;
-  padding: 1.15rem 1.25rem;
-
-  border: 1px solid rgba(148, 163, 184, 0.35);
-  box-shadow:
-    0 10px 24px rgba(15, 23, 42, 0.08),
-    0 1px 0 rgba(255, 255, 255, 0.6) inset;
-
-  backdrop-filter: blur(8px);
-
-  transition: transform 0.18s ease, box-shadow 0.18s ease, border-color 0.18s ease;
+  width: 100%;
   height: 100%;
-
+  background-color: rgba(0, 0, 0, 0.5);
   display: flex;
-  flex-direction: column;
-  justify-content: space-between;
+  align-items: center;
+  justify-content: center;
+  z-index: 2000;
 }
 
-.card-recurso:hover {
-  transform: translateY(-4px);
-  border-color: rgba(96, 165, 250, 0.9);
-  box-shadow:
-    0 18px 45px rgba(15, 23, 42, 0.14),
-    0 2px 0 rgba(255, 255, 255, 0.7) inset;
-}
-
-/* ====== HEADER DE CARD (título + like) ====== */
-.card-header {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 0.75rem;
-  margin-bottom: 0.45rem;
-}
-
-.recurso-titulo {
-  margin: 0;
-  font-size: 1.05rem;
-  font-weight: 800;
-  color: #0f172a;
-  line-height: 1.15;
-}
-
-.recurso-meta {
-  margin: 0.25rem 0 0.55rem;
-  font-size: 0.82rem;
-  color: #64748b;
-}
-
-.recurso-resumen {
-  margin: 0 0 0.9rem;
-  font-size: 0.92rem;
-  color: #334155;
-  line-height: 1.45;
-}
-
-/* ====== BOTÓN LIKE ====== */
-.btn-favorito {
-  border: 1px solid rgba(148, 163, 184, 0.45);
-  background: rgba(248, 250, 252, 0.9);
-  border-radius: 999px;
-  padding: 0.35rem 0.6rem;
-  cursor: pointer;
-  font-size: 16px;
-  line-height: 1;
-  transition: transform 0.15s ease, background 0.15s ease, border-color 0.15s ease;
-}
-
-.btn-favorito:hover {
-  transform: translateY(-1px);
-  border-color: rgba(96, 165, 250, 0.9);
-  background: #eff6ff;
-}
-
-.btn-favorito.activo {
-  background: linear-gradient(135deg, #2563eb, #0ea5e9);
-  border-color: transparent;
-  color: #fff;
-}
-
-/* ====== ACCIONES ====== */
-.recurso-acciones {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.55rem;
-  margin-top: auto;
-}
-
-.recurso-acciones button {
-  border: none;
-  outline: none;
-  padding: 0.5rem 0.95rem;
-  border-radius: 999px;
-  font-size: 0.82rem;
-  font-weight: 700;
-  cursor: pointer;
-
-  background: rgba(239, 246, 255, 0.9);
-  color: #1d4ed8;
-  border: 1px solid rgba(129, 140, 248, 0.6);
-
-  transition: transform 0.15s ease, background 0.15s ease, color 0.15s ease, box-shadow 0.15s ease;
-}
-
-.recurso-acciones button:hover {
-  background: linear-gradient(135deg, #1d4ed8, #0ea5e9);
-  color: #fff;
-  transform: translateY(-1px);
-  box-shadow: 0 12px 22px rgba(37, 99, 235, 0.25);
-}
-
-@media (max-width: 768px) {
-  .home-container {
-    padding: 2rem 1rem 3rem;
-  }
-
-  .home-header h1 {
-    font-size: 2rem;
-  }
-
-  .filtros-row {
-    flex-direction: column;
-    align-items: flex-start;
-  }
-
-  .filtros-row select {
-    width: 100%;
-  }
-
-  .buscador-bar {
-    flex-direction: column;
-    align-items: stretch;
-    border-radius: 1rem;
-  }
-
-  .buscador-bar input[type="text"] {
-    border-radius: 0.7rem;
-    padding: 0.5rem 0.7rem;
-  }
-
-  .buscador-bar button {
-    width: 100%;
-  }
+.modal-contenido {
+  background: white;
+  border-radius: 12px;
+  padding: 32px;
+  max-width: 600px;
+  max-height: 80vh;
+  overflow-y: auto;
+  box-shadow: 0 10px 40px rgba(0, 0, 0, 0.2);
 }
 </style>
