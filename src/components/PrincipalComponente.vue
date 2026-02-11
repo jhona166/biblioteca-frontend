@@ -160,9 +160,12 @@
               </p>
 
               <div class="recurso-acciones">
-                <button v-if="paper.landingPageUrl" @click="abrirUrl(paper.landingPageUrl)">
-                  Ver en OpenAlex
-                </button>
+                <button
+  v-if="paper.landingPageUrl"
+  @click="abrirOpenAlex(paper)"
+>
+  Ver en OpenAlex
+</button>
                 <button v-if="paper.pdfUrl" @click="abrirUrl(paper.pdfUrl)">
                   Descargar PDF
                 </button>
@@ -342,6 +345,26 @@ export default {
   },
 
   methods: {
+    async abrirOpenAlex(paper) {
+  try {
+    await axios.post("http://localhost:8080/api/historial/click", {
+      usuarioId: this.usuarioId,
+      fuente: "OPENALEX",
+      titulo: paper.title || paper.display_name || "Sin título",
+      url: paper.landingPageUrl || paper.id || null,
+      year: paper.year || paper.publication_year || null,
+      query: this.searchText || null,
+    });
+  } catch (e) {
+    console.error("Error registrando historial OPENALEX:", e?.response?.data || e.message || e);
+  } finally {
+    const url = paper.landingPageUrl || paper.id || null;
+    if (url) window.open(url, "_blank", "noopener");
+  }
+},
+
+
+    
     toggleMenu() {
       this.menuAbierto = !this.menuAbierto;
     },

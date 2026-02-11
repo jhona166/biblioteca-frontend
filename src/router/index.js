@@ -4,7 +4,7 @@ import PrincipalPage from "../pages/PrincipalPage.vue";
 import LoginPage from "../pages/LoginPage.vue";
 import RegistroUserPage from "../pages/RegistroUserPage.vue";
 import RutaAprendizajePage from "../pages/RutaAprendizajePage.vue";
-
+import HistorialPage from "../pages/HistorialPage.vue";
 import { sesionActiva } from "../client/UserClient"; // ✅ de tu UserClient
 
 const routes = [
@@ -17,6 +17,7 @@ const routes = [
   // protegidas
   { path: "/home", component: PrincipalPage },
   { path: "/ruta-aprendizaje", component: RutaAprendizajePage },
+  { path: "/historial", component: HistorialPage},
 ];
 
 const router = createRouter({
