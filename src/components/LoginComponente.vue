@@ -1,8 +1,11 @@
 <template>
   <div class="registro-container">
     <div class="card">
-      <h2>Inicio de sesión</h2>
-      <p class="subtitulo">Ingresa tus credenciales para acceder</p>
+      <center>
+      <h1>BIENVENIDO</h1>
+      </center>
+    
+      
 
       <label class="campo">
         <span class="label-text">Correo electrónico</span>
@@ -53,6 +56,7 @@ const cargando = ref(false);
 const errorMsg = ref("");
 
 const iniciarSesion = async () => {
+  
   errorMsg.value = "";
 
   if (!correo.value || !password.value) {

@@ -16,3 +16,6 @@ export const registrarClickHistorialFachada = async (payload) => {
   const resp = await axios.post(`${API_HISTORIAL}/click`, payload);
   return resp.data;
 };
+
+
+

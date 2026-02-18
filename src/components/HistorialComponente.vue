@@ -49,9 +49,9 @@
             class="btn"
             :disabled="!it.url"
             @click="abrirUrl(it.url)"
-            title="Abrir recurso"
+            :title="it.fuente === 'OPENALEX' ? 'Ver en OpenAlex' : 'Abrir recurso'"
           >
-            Abrir
+            {{ it.fuente === "OPENALEX" ? "Ver en OpenAlex" : "Abrir recurso" }}
           </button>
         </div>
       </li>
@@ -86,7 +86,8 @@ export default {
 
   data() {
     return {
-      usuarioId: 1, // luego lo conectas al login
+      // ✅ se resuelve en mounted() desde "sesión"
+      usuarioId: null,
 
       items: [],
       total: 0,
@@ -105,8 +106,18 @@ export default {
   },
 
   methods: {
+    resolverUsuarioId() {
+      // ✅ Opción 1 (recomendada): guardas el usuarioId al hacer login
+      const fromStorage = localStorage.getItem("usuarioId");
+
+      // ✅ Opción 2: si lo mandas por ruta: /historial/:usuarioId
+      const fromRoute = this.$route?.params?.usuarioId;
+
+      const id = Number(fromStorage || fromRoute || 1); // fallback temporal
+      this.usuarioId = Number.isFinite(id) ? id : 1;
+    },
+
     keyItem(it, idx) {
-      // ✅ key estable (evita glitches en render)
       const base = `${it?.fuente || ""}|${it?.url || ""}|${it?.fecha || ""}|${it?.titulo || ""}`;
       return base !== "|||" ? base : String(idx);
     },
@@ -137,7 +148,8 @@ export default {
         this.total = Number(data?.total ?? 0);
 
         // ✅ Evita duplicados si backend repite
-        const key = (x) => `${x?.fuente || ""}-${x?.url || ""}-${x?.fecha || ""}-${x?.titulo || ""}`;
+        const key = (x) =>
+          `${x?.fuente || ""}-${x?.url || ""}-${x?.fecha || ""}-${x?.titulo || ""}`;
         const existentes = new Set(this.items.map(key));
 
         for (const n of nuevos) {
@@ -175,6 +187,7 @@ export default {
   },
 
   mounted() {
+    this.resolverUsuarioId();
     this.cargarPrimeraPagina();
   },
 };

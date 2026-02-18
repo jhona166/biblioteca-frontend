@@ -1,9 +1,7 @@
 <template>
   <div class="principal-page">
     <!-- Botón hamburguesa -->
-    <button class="menu-btn" @click="toggleMenu" aria-label="Abrir menú">
-      ☰
-    </button>
+    <button class="menu-btn" @click="toggleMenu" aria-label="Abrir menú">☰</button>
 
     <!-- Overlay -->
     <div v-if="menuAbierto" class="overlay" @click="cerrarMenu"></div>
@@ -14,7 +12,6 @@
         <router-link to="/home">Inicio</router-link>
         <router-link to="/ruta-aprendizaje">Ruta de aprendizaje</router-link>
         <router-link to="/historial">Historial</router-link>
-        
         <router-link to="/Contacto">Contacto</router-link>
       </nav>
     </aside>
@@ -25,70 +22,44 @@
         <!-- ENCABEZADO -->
         <header class="home-header">
           <div>
-            <h1>Biblioteca digital de Ciencia de Materiales</h1>
+            <h1>Libreria Digital de Ingenieria en materiales</h1>
             <p class="subtitulo">
-              Busca artículos, papers y recursos alineados al pénsum de Ingeniería en Materiales.
+              Busca artículos, papers y recursos con recomendaciones personalizadas.
             </p>
           </div>
         </header>
 
         <!-- BUSCADOR -->
         <section class="buscador-section">
-          <div class="buscador-bar">
-            <input
-              v-model="searchText"
-              type="text"
-              placeholder="Buscar por título, autores, palabra clave..."
-              @keyup.enter="buscar"
-            />
-            <button @click="buscar" :disabled="cargandoBusqueda || cargandoOpenAlex">
-              {{ cargandoBusqueda || cargandoOpenAlex ? "Buscando..." : "Buscar" }}
-            </button>
-          </div>
+  <div class="buscador-row">
+    <input
+      v-model="searchText"
+      type="text"
+      class="buscador-input"
+      placeholder="Buscar por título, autores, palabra clave..."
+      @keyup.enter="buscar"
+    />
 
-          <!-- FILTROS -->
-          <div class="filtros-row">
-            <label>
-              Nivel:
-              <select v-model="filtros.nivel">
-                <option value="">Todos</option>
-                <option value="PRIMERO">Primero</option>
-                <option value="SEGUNDO">Segundo</option>
-                <option value="TERCERO">Tercero</option>
-                <option value="CUARTO">Cuarto</option>
-              </select>
-            </label>
+    <div class="buscador-actions">
+      <button
+        class="btn-buscar"
+        @click="buscar"
+        :disabled="cargandoBusqueda || cargandoOpenAlex"
+      >
+        {{ cargandoBusqueda || cargandoOpenAlex ? "Buscando..." : "Buscar" }}
+      </button>
 
-            <label>
-              Tipo:
-              <select v-model="filtros.tipo">
-                <option value="">Todos</option>
-                <option value="PAPER">Paper</option>
-                <option value="LIBRO">Libro</option>
-                <option value="TESIS">Tesis</option>
-                <option value="OTRO">Otro</option>
-              </select>
-            </label>
+       <button class="btn-buscar" @click="$router.push('/ruta-aprendizaje')">
+    Ruta de aprendizaje
+  </button>
+    </div>
+  </div>
 
-            <label>
-              Año:
-              <select v-model="filtros.anio">
-                <option value="">Todos</option>
-                <option v-for="y in añosDisponibles" :key="y" :value="String(y)">
-                  {{ y }}
-                </option>
-              </select>
-            </label>
-          </div>
-        </section>
+  <section class="ollama-section">
+    <OllamaComponente />
+  </section>
+</section>
 
-        <!-- ESTADO -->
-        <section class="estado-section">
-          <p v-if="errorMsg" class="mensaje-error">{{ errorMsg }}</p>
-          <p v-else-if="!busquedaRealizada" class="texto-vacio">
-            Escribe un término de búsqueda y presiona <strong>Enter</strong>.
-          </p>
-        </section>
 
         <!-- RESULTADOS INTERNOS -->
         <section v-if="busquedaRealizada" class="resultados-section">
@@ -160,25 +131,19 @@
               </p>
 
               <div class="recurso-acciones">
-                <button
-  v-if="paper.landingPageUrl"
-  @click="abrirOpenAlex(paper)"
->
-  Ver en OpenAlex
-</button>
-                <button v-if="paper.pdfUrl" @click="abrirUrl(paper.pdfUrl)">
-                  Descargar PDF
-                </button>
+                <button v-if="paper.landingPageUrl" @click="abrirOpenAlex(paper)">Ver en OpenAlex</button>
+                <button v-if="paper.pdfUrl" @click="abrirPdfOpenAlex(paper)">Descargar PDF</button>
 
-                <!-- (Esto ya lo tienes, lo dejo igual) -->
                 <button
                   @click="guardarPaper(paper)"
                   :disabled="savingExternos.has(keyForPaper(paper)) || savedExternos.has(keyForPaper(paper))"
                 >
                   {{
                     savedExternos.has(keyForPaper(paper))
-                      ? 'Guardado'
-                      : (savingExternos.has(keyForPaper(paper)) ? 'Guardando...' : 'Guardar')
+                      ? "Guardado"
+                      : savingExternos.has(keyForPaper(paper))
+                        ? "Guardando..."
+                        : "Guardar"
                   }}
                 </button>
               </div>
@@ -187,7 +152,6 @@
 
           <p v-else class="texto-vacio">No se encontraron papers externos para esta búsqueda.</p>
 
-          <!-- ✅ BOTÓN CARGAR MÁS -->
           <div v-if="resultadosOpenAlex.length" style="display:flex; justify-content:center; margin-top:16px;">
             <button
               v-if="openAlexHasNext"
@@ -198,15 +162,59 @@
               {{ cargandoMasOpenAlex ? "Cargando..." : "Cargar más" }}
             </button>
 
-            <div v-else style="color:#6b7280; font-size:0.9rem;">
-              No hay más resultados.
-            </div>
+            <div v-else style="color:#6b7280; font-size:0.9rem;">No hay más resultados.</div>
           </div>
         </section>
 
-        <!-- Ollama bottom panel -->
-        <section class="ollama-section">
-          <OllamaComponente />
+        <!-- RECOMENDACIONES (RL) -->
+        <section class="resultados-section">
+          <div style="display:flex; align-items:center; justify-content:space-between; gap:12px;">
+            <h2 class="titulo-resultados">Recomendado para ti</h2>
+
+            <button
+              style="border:none; padding:10px 14px; border-radius:999px; cursor:pointer; font-weight:700;"
+              @click="cargarRecomendaciones"
+              :disabled="cargandoRecomendaciones"
+              title="Actualizar recomendaciones"
+            >
+              {{ cargandoRecomendaciones ? "Actualizando..." : "Actualizar" }}
+            </button>
+          </div>
+
+          <p v-if="errorRecomendaciones" class="mensaje-error">{{ errorRecomendaciones }}</p>
+
+          <p v-else-if="cargandoRecomendaciones" class="texto-vacio">Generando recomendaciones...</p>
+
+          <p v-else-if="recomendaciones.length === 0" class="texto-vacio">
+            Aún no hay recomendaciones. Abre recursos (internos o OpenAlex) y se irán personalizando.
+          </p>
+
+          <ul v-else class="lista-resultados">
+            <li v-for="(it, idx) in recomendaciones" :key="idx" class="card-recurso">
+              <div class="card-header">
+                <h3 class="recurso-titulo">{{ it.titulo || "Sin título" }}</h3>
+                <span
+                  class="btn-favorito"
+                  style="cursor:default; border:none; background:#f3f4f6;"
+                  :title="it.fuente"
+                >
+                  {{ it.fuente === "OPENALEX" ? "🌐" : "🏛️" }}
+                </span>
+              </div>
+
+              <p class="recurso-meta">
+                <span v-if="it.anio">{{ it.anio }} • </span>
+                <span v-if="it.tipo">Tipo: {{ it.tipo }} • </span>
+                <span v-if="it.nivel">Nivel: {{ it.nivel }}</span>
+              </p>
+
+              <div class="recurso-acciones">
+                <button @click="abrirRecomendacion(it)" :disabled="!it.url">
+                  {{ it.fuente === "OPENALEX" ? "Ver en OpenAlex" : "Abrir recurso" }}
+                </button>
+              </div>
+            </li>
+          </ul>
         </section>
       </div>
     </div>
@@ -216,7 +224,6 @@
       <div class="modal-contenido">
         <h2>Guardando en tu Ruta de Aprendizaje</h2>
 
-        <!-- Sección 1: Seleccionar Semestre -->
         <div class="modal-seccion">
           <h3>Paso 1: Selecciona el Semestre</h3>
           <div class="semestres-lista">
@@ -232,12 +239,9 @@
           </div>
         </div>
 
-        <!-- Sección 2: Seleccionar Materia -->
         <div class="modal-seccion">
           <h3>Paso 2: Selecciona la Materia</h3>
-          <div v-if="!semestreSeleccionado" class="texto-ayuda">
-            Elige un semestre primero
-          </div>
+          <div v-if="!semestreSeleccionado" class="texto-ayuda">Elige un semestre primero</div>
           <div v-else class="materias-lista">
             <div v-if="filtrarMateriasActuales().length === 0" class="sin-items">
               No hay materias disponibles para este semestre.
@@ -276,28 +280,24 @@ import "../styles/Principal.css";
 import OllamaComponente from "./OllamaComponente.vue";
 import { guardarRecursoFachada } from "../client/RecursoClient.js";
 import { obtenerTodosFachada } from "../client/Materias.js";
+import { obtenerRecomendacionesFachada } from "../client/RecommendationClient.js";
 
 const API_BUSQUEDA_INTELIGENTE = "http://localhost:8080/api/busqueda/inteligente";
-const API_OPENALEX_PAGED = "http://localhost:8080/api/openalex/cards-paged"; // ✅ NUEVO
+const API_OPENALEX_PAGED = "http://localhost:8080/api/openalex/cards-paged";
 
 export default {
   name: "PrincipalComponente",
-  components: {
-    OllamaComponente,
-  },
+  components: { OllamaComponente },
 
   data() {
     return {
       menuAbierto: false,
-
       searchText: "",
-      filtros: {
-        subjectId: null,
-        topicId: null,
-        nivel: "",
-        tipo: "",
-        anio: "",
-      },
+      filtros: { subjectId: null, topicId: null, nivel: "", tipo: "", anio: "" },
+
+      recomendaciones: [],
+      cargandoRecomendaciones: false,
+      errorRecomendaciones: "",
 
       añosDisponibles: Array.from({ length: 15 }, (_, i) => 2024 - i),
 
@@ -309,20 +309,16 @@ export default {
       errorMsg: "",
       usuarioId: 1,
 
-      // ✅ PAGINACIÓN OPENALEX
       openAlexPage: 1,
       openAlexHasNext: false,
       cargandoMasOpenAlex: false,
 
-      // ===== FAVORITOS =====
       favoritosInternos: new Set(),
       favoritosExternos: new Map(),
 
-      // Recursos externos guardados / en proceso
       savedExternos: new Set(),
       savingExternos: new Set(),
 
-      // Modal para seleccionar materia
       modalSeleccionarMateria: false,
       todasLasMaterias: [],
       semestreSeleccionado: null,
@@ -345,81 +341,120 @@ export default {
   },
 
   methods: {
-    async abrirOpenAlex(paper) {
-  try {
-    await axios.post("http://localhost:8080/api/historial/click", {
-      usuarioId: this.usuarioId,
-      fuente: "OPENALEX",
-      titulo: paper.title || paper.display_name || "Sin título",
-      url: paper.landingPageUrl || paper.id || null,
-      year: paper.year || paper.publication_year || null,
-      query: this.searchText || null,
-    });
-  } catch (e) {
-    console.error("Error registrando historial OPENALEX:", e?.response?.data || e.message || e);
-  } finally {
-    const url = paper.landingPageUrl || paper.id || null;
-    if (url) window.open(url, "_blank", "noopener");
-  }
-},
-
-
-    
-    toggleMenu() {
-      this.menuAbierto = !this.menuAbierto;
-    },
-    cerrarMenu() {
+    irRutaAprendizaje() {
+      this.$router.push("/ruta-aprendizaje");
       this.menuAbierto = false;
     },
 
-    resumenCorto(t) {
-      return t && t.length > 220 ? t.slice(0, 220) + "..." : t;
-    },
+    toggleMenu() { this.menuAbierto = !this.menuAbierto; },
+    cerrarMenu() { this.menuAbierto = false; },
 
-    abrirUrl(url) {
-      if (url) window.open(url, "_blank");
-    },
+    resumenCorto(t) { return t && t.length > 220 ? t.slice(0, 220) + "..." : t; },
 
-    // ===== FAVORITOS (se queda igual) =====
-    esFavorito(recursoId) {
-      return this.favoritosInternos.has(recursoId);
-    },
-    toggleFavorito(recursoId) {
-      if (this.favoritosInternos.has(recursoId)) {
-        this.favoritosInternos.delete(recursoId);
-      } else {
-        this.favoritosInternos.add(recursoId);
+    async cargarRecomendaciones() {
+      try {
+        this.cargandoRecomendaciones = true;
+        this.errorRecomendaciones = "";
+        const resp = await obtenerRecomendacionesFachada(this.usuarioId, 12, 0.2);
+        this.recomendaciones = Array.isArray(resp?.items) ? resp.items : [];
+      } catch (e) {
+        console.error("Error cargando recomendaciones:", e);
+        this.errorRecomendaciones = "No se pudieron cargar recomendaciones.";
+        this.recomendaciones = [];
+      } finally {
+        this.cargandoRecomendaciones = false;
       }
+    },
+
+    async registrarClickOpenAlex(paper, url, relevancia = 1) {
+      try {
+        await axios.post("http://localhost:8080/api/historial/click", {
+          usuarioId: this.usuarioId,
+          fuente: "OPENALEX",
+          titulo: paper?.title || paper?.display_name || "Paper",
+          url,
+          year: paper?.year || paper?.publication_year || null,
+          query: this.searchText || null,
+          relevancia,
+        });
+      } catch (e) {
+        console.error("Error registrando click OpenAlex:", e?.response?.data || e.message || e);
+      }
+    },
+
+    async abrirOpenAlex(paper) {
+      const url = paper?.landingPageUrl || paper?.id || null;
+      if (!url) return;
+      await this.registrarClickOpenAlex(paper, url, 2);
+      window.open(url, "_blank", "noopener");
+      await this.cargarRecomendaciones();
+    },
+
+    async abrirPdfOpenAlex(paper) {
+      const url = paper?.pdfUrl || null;
+      if (!url) return;
+      await this.registrarClickOpenAlex(paper, url, 3);
+      window.open(url, "_blank", "noopener");
+      await this.cargarRecomendaciones();
+    },
+
+    async abrirRecomendacion(it) {
+      if (!it?.url) return;
+
+      if (String(it.fuente || "").toUpperCase() === "OPENALEX") {
+        await axios.post("http://localhost:8080/api/historial/click", {
+          usuarioId: this.usuarioId,
+          fuente: "OPENALEX",
+          titulo: it?.titulo || "Paper",
+          url: it.url,
+          year: it?.anio || null,
+          query: this.searchText || null,
+          relevancia: 2,
+        });
+      } else {
+        await axios.post("http://localhost:8080/api/historial/click", {
+          usuarioId: this.usuarioId,
+          recursoId: it?.recursoId || null,
+          fuente: "INTERNO",
+          query: this.searchText || null,
+          relevancia: 2,
+        });
+      }
+
+      window.open(it.url, "_blank", "noopener");
+      await this.cargarRecomendaciones();
+    },
+
+    esFavorito(recursoId) { return this.favoritosInternos.has(recursoId); },
+    toggleFavorito(recursoId) {
+      if (this.favoritosInternos.has(recursoId)) this.favoritosInternos.delete(recursoId);
+      else this.favoritosInternos.add(recursoId);
       this.guardarFavoritos();
     },
-    esFavoritoExterno(key) {
-      return this.favoritosExternos.has(key);
-    },
+    esFavoritoExterno(key) { return this.favoritosExternos.has(key); },
     toggleFavoritoExterno(key, titulo) {
-      if (this.favoritosExternos.has(key)) {
-        this.favoritosExternos.delete(key);
-      } else {
-        this.favoritosExternos.set(key, titulo || key);
-      }
+      if (this.favoritosExternos.has(key)) this.favoritosExternos.delete(key);
+      else this.favoritosExternos.set(key, titulo || key);
       this.guardarFavoritos();
     },
     guardarFavoritos() {
-      const data = {
-        internos: Array.from(this.favoritosInternos),
-        externos: Array.from(this.favoritosExternos.entries()),
-      };
-      localStorage.setItem("bibliotecaFavoritos", JSON.stringify(data));
+      localStorage.setItem(
+        "bibliotecaFavoritos",
+        JSON.stringify({
+          internos: Array.from(this.favoritosInternos),
+          externos: Array.from(this.favoritosExternos.entries()),
+        })
+      );
     },
     cargarFavoritos() {
       const data = localStorage.getItem("bibliotecaFavoritos");
-      if (data) {
-        try {
-          const parsed = JSON.parse(data);
-          this.favoritosInternos = new Set(parsed.internos || []);
-          this.favoritosExternos = new Map(parsed.externos || []);
-        } catch (e) {
-          console.error("Error cargando favoritos:", e);
-        }
+      if (!data) return;
+      try {
+        const parsed = JSON.parse(data);
+        this.favoritosInternos = new Set(parsed.internos || []);
+        this.favoritosExternos = new Map(parsed.externos || []);
+      } catch (e) {
+        console.error("Error cargando favoritos:", e);
       }
     },
 
@@ -434,7 +469,6 @@ export default {
           anio: this.filtros.anio || null,
           usuarioId: this.usuarioId,
         };
-
         const resp = await axios.get(API_BUSQUEDA_INTELIGENTE, { params });
         this.resultadosInternos = resp.data || [];
       } catch (e) {
@@ -442,49 +476,30 @@ export default {
       }
     },
 
-    // ✅ NUEVO: Cargar página específica de OpenAlex
     async fetchOpenAlexPage(page, append = false) {
       try {
-        const resp = await axios.get(API_OPENALEX_PAGED, {
-          params: {
-            q: this.searchText,
-            page: page,
-          },
-        });
-
+        const resp = await axios.get(API_OPENALEX_PAGED, { params: { q: this.searchText, page } });
         const items = resp.data?.items || [];
-        const hasNext = !!resp.data?.hasNext;
-
-        if (append) {
-          this.resultadosOpenAlex = [...this.resultadosOpenAlex, ...items];
-        } else {
-          this.resultadosOpenAlex = items;
-        }
-
+        this.resultadosOpenAlex = append ? [...this.resultadosOpenAlex, ...items] : items;
         this.openAlexPage = resp.data?.page || page;
-        this.openAlexHasNext = hasNext;
+        this.openAlexHasNext = !!resp.data?.hasNext;
       } catch (e) {
         console.error("Error OpenAlex paginado:", e?.response?.data || e.message || e);
       }
     },
 
-    // ✅ Buscar OpenAlex (siempre reinicia a página 1)
     async buscarOpenAlex() {
       this.openAlexPage = 1;
       this.openAlexHasNext = false;
       this.resultadosOpenAlex = [];
-
       await this.fetchOpenAlexPage(1, false);
     },
 
-    // ✅ Botón "Cargar más"
     async cargarMasOpenAlex() {
       if (!this.openAlexHasNext) return;
-
       this.cargandoMasOpenAlex = true;
       try {
-        const nextPage = (this.openAlexPage || 1) + 1;
-        await this.fetchOpenAlexPage(nextPage, true);
+        await this.fetchOpenAlexPage((this.openAlexPage || 1) + 1, true);
       } finally {
         this.cargandoMasOpenAlex = false;
       }
@@ -494,37 +509,36 @@ export default {
       this.busquedaRealizada = true;
       this.cargandoBusqueda = true;
       this.cargandoOpenAlex = true;
-
       await Promise.all([this.buscarInterno(), this.buscarOpenAlex()]);
-
       this.cargandoBusqueda = false;
       this.cargandoOpenAlex = false;
+      await this.cargarRecomendaciones();
     },
 
     async abrirRecursoInterno(recurso) {
       const url = recurso.url_archivo || recurso.urlArchivo || recurso.url || null;
-      if (url) window.open(url, "_blank");
+      if (url) window.open(url, "_blank", "noopener");
 
       try {
         await axios.post("http://localhost:8080/api/historial/click", {
           usuarioId: this.usuarioId,
           recursoId: recurso.id,
-          query: this.searchText,
+          fuente: "INTERNO",
+          query: this.searchText || null,
+          relevancia: 2,
         });
       } catch (e) {
-        console.error("Error registrando click:", e);
+        console.error("Error registrando click interno:", e);
       }
+
+      await this.cargarRecomendaciones();
     },
 
-    // === lo demás lo dejas igual (guardar paper, modal, etc.) ===
-    keyForPaper(paper) {
-      return paper.doi || paper.title || JSON.stringify(paper);
-    },
+    keyForPaper(paper) { return paper.doi || paper.title || JSON.stringify(paper); },
 
     async abrirModalGuardarPaper(paper) {
       const key = this.keyForPaper(paper);
       if (this.savedExternos.has(key) || this.savingExternos.has(key)) return;
-
       this.paperEnCurso = paper;
       this.semestreSeleccionado = null;
       this.materiaSeleccionada = null;
@@ -544,19 +558,12 @@ export default {
     filtrarMateriasActuales() {
       const semestreKey = this.semestreSeleccionado;
       if (!semestreKey) return [];
-
-      return this.todasLasMaterias.filter((m) => {
-        const nivel = (m.nivel || "").toString().trim().toUpperCase();
-        return nivel === semestreKey;
-      });
+      return this.todasLasMaterias.filter((m) => (m.nivel || "").toString().trim().toUpperCase() === semestreKey);
     },
 
     async confirmarGuardarPaper() {
       if (!this.paperEnCurso) return;
-      if (!this.materiaSeleccionada) {
-        alert("Por favor selecciona una materia");
-        return;
-      }
+      if (!this.materiaSeleccionada) return alert("Por favor selecciona una materia");
 
       this.modalSeleccionarMateria = false;
       const key = this.keyForPaper(this.paperEnCurso);
@@ -587,6 +594,8 @@ export default {
           this.savedExternos.add(key);
           this.persistirGuardados();
         }
+        await this.registrarClickOpenAlex(paper, paper?.landingPageUrl || paper?.id || null, 5);
+        await this.cargarRecomendaciones();
       } catch (e) {
         console.error("Error guardando recurso externo:", e?.response?.data || e.message || e);
       } finally {
@@ -602,9 +611,7 @@ export default {
       this.materiaSeleccionada = null;
     },
 
-    async guardarPaper(paper) {
-      await this.abrirModalGuardarPaper(paper);
-    },
+    async guardarPaper(paper) { await this.abrirModalGuardarPaper(paper); },
 
     persistirGuardados() {
       try {
@@ -617,10 +624,7 @@ export default {
     cargarGuardados() {
       try {
         const raw = localStorage.getItem("bibliotecaGuardados");
-        if (raw) {
-          const arr = JSON.parse(raw);
-          this.savedExternos = new Set(arr || []);
-        }
+        if (raw) this.savedExternos = new Set(JSON.parse(raw) || []);
       } catch (e) {
         console.error("Error cargando guardados locales:", e);
       }
@@ -630,17 +634,68 @@ export default {
   mounted() {
     this.cargarFavoritos();
     this.cargarGuardados();
+    this.cargarRecomendaciones();
   },
 };
 </script>
 
 <style scoped>
-/* ✅ Reserva espacio abajo (el panel mide 220px + margen) */
 .page-wrap {
   padding-bottom: 270px;
 }
 
-/* ==================== MODAL SELECCIONAR MATERIA ==================== */
+/* ✅ Layout buscador como tu imagen */
+.buscador-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+}
+
+.buscador-input-wrap {
+  flex: 1;
+}
+
+.buscador-input {
+  width: 100%;
+  border-radius: 999px;
+  border: 1px solid #e5e7eb;
+  padding: 12px 16px;
+  outline: none;
+}
+
+.buscador-actions {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  flex-shrink: 0;
+}
+
+.btn-buscar {
+  padding: 10px 16px;
+  border-radius: 999px;
+  border: 1px solid #e5e7eb;
+  background: #2563eb;
+  color: white;
+  cursor: pointer;
+  font-weight: 700;
+}
+
+.btn-buscar:disabled {
+  opacity: 0.7;
+  cursor: not-allowed;
+}
+
+.btn-ruta {
+  padding: 10px 16px;
+  border-radius: 999px;
+  border: 1px solid #0f172a;
+  background: #0f172a;
+  color: white;
+  cursor: pointer;
+  font-weight: 800;
+}
+
 .modal-overlay {
   position: fixed;
   top: 0;
