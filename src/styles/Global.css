@@ -64,3 +64,12 @@ body{
     width: calc(100% - var(--sidebar-w));
   }
 }
+
+html, body{
+  height: auto;
+  overflow-y: auto;
+}
+
+#app{
+  min-height: 100vh;
+}

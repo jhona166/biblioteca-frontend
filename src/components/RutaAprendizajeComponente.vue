@@ -1,40 +1,41 @@
 <template>
   <div class="ruta-page">
-    <!-- Contenido -->
     <main class="page-wrap">
-
       <div class="ruta-container">
-        <!-- HERO -->
-
-        <header class="home-header">
-          <div>
-            <h3 class="titulo-principal">
-              Ruta de aprendizaje
-            </h3>
-          </div>
-        </header>
-
-
+        <!-- Título -->
+        <div>
+          <h2 class="hero-title">Ruta de aprendizaje</h2>
+          <p class="hero-sub">
+            Selecciona un semestre y revisa tus asignaturas y guardados.
+          </p>
+        </div>
 
         <header class="hero">
           <div class="hero-top">
-
-
             <div class="hero-actions">
               <div class="search-wrap">
                 <span class="search-ico">🔎</span>
-                <input v-model="textoFiltro" class="input-filtro" type="text"
-                  placeholder="Buscar por nombre o código…" />
+                <input
+                  v-model="textoFiltro"
+                  class="input-filtro"
+                  type="text"
+                  placeholder="Buscar por nombre o código…"
+                />
               </div>
             </div>
           </div>
 
           <!-- Segment Tabs -->
           <div class="segment">
-            <button v-for="s in semestres" :key="s.key" class="seg-btn" :class="{ active: semestreActivo === s.key }"
-              @click="semestreActivo = s.key" type="button">
-              <span class="seg-label">Periodo {{ s.num }}</span>
-
+            <button
+              v-for="s in semestres"
+              :key="s.key"
+              class="seg-btn"
+              :class="{ active: semestreActivo === s.key }"
+              @click="semestreActivo = s.key"
+              type="button"
+            >
+              <span class="seg-label">Semestre {{ s.num }}</span>
             </button>
           </div>
 
@@ -60,22 +61,31 @@
         <!-- Grid -->
         <section v-else class="grid-materias">
           <article v-for="m in materiasFiltradas" :key="m.id" class="materia-card">
-
-
             <h3 class="materia-titulo">{{ m.nombre }}</h3>
 
             <div class="meta">
               <span class="meta-chip">Nivel: {{ m.nivel }}</span>
-              <span class="meta-chip soft">
-                Guardados: {{ guardadosCount(m.id) }}
-              </span>
+              <span class="meta-chip soft">Guardados: {{ guardadosCount(m.id) }}</span>
             </div>
 
+            <!-- ✅ TEMARIO (items) en cada card -->
+            <ul v-if="temarioLista(m).length" class="temario-list">
+              <li v-for="(t, i) in temarioPreview(m, 4)" :key="i">
+                {{ i + 1 }}. {{ limpiarNumeral(t) }}
+              </li>
+            </ul>
 
+            <div v-if="temarioLista(m).length > 4" class="temario-more">
+              +{{ temarioLista(m).length - 4 }} temas más
+            </div>
 
             <div class="card-foot">
-              <button class="btn-detalles" @click="abrirDetalles(m)" type="button"
-                :disabled="cargandoDetalle && materiaSeleccionada?.id === m.id">
+              <button
+                class="btn-detalles"
+                @click="abrirDetalles(m)"
+                type="button"
+                :disabled="cargandoDetalle && materiaSeleccionada?.id === m.id"
+              >
                 {{
                   cargandoDetalle && materiaSeleccionada?.id === m.id
                     ? "Cargando..."
@@ -84,8 +94,13 @@
                 <span class="arrow">→</span>
               </button>
 
-              <button class="btn-detalles secondary" type="button" :disabled="guardadosCount(m.id) === 0"
-                @click="abrirGuardadosMateria(m)" title="Ver guardados de esta materia">
+              <button
+                class="btn-detalles secondary"
+                type="button"
+                :disabled="guardadosCount(m.id) === 0"
+                @click="abrirGuardadosMateria(m)"
+                title="Ver guardados de esta materia"
+              >
                 Ver guardados
                 <span class="arrow">→</span>
               </button>
@@ -126,6 +141,17 @@
           <p v-else-if="descripcionTexto" class="desc-text">{{ descripcionTexto }}</p>
 
           <p v-else class="muted">No hay descripción registrada para esta asignatura.</p>
+
+          <!-- ✅ Temario completo -->
+          <p class="section-title" style="margin-top:14px;">Temario</p>
+
+          <ul v-if="temarioLista(materiaSeleccionada).length" class="desc-list">
+            <li v-for="(t, i) in temarioLista(materiaSeleccionada)" :key="i">
+              {{ i + 1 }}. {{ limpiarNumeral(t) }}
+            </li>
+          </ul>
+
+          <p v-else class="muted">No hay temario registrado para esta asignatura.</p>
         </div>
       </div>
 
@@ -135,9 +161,7 @@
       <div v-if="modalGuardados" class="modal" role="dialog" aria-modal="true">
         <div class="modal-header">
           <div class="modal-title-wrap">
-            <h3 class="modal-title">
-              Guardados • {{ materiaGuardados?.nombre }}
-            </h3>
+            <h3 class="modal-title">Guardados • {{ materiaGuardados?.nombre }}</h3>
             <p class="modal-sub">
               <span class="tag">{{ materiaGuardados?.codigo }}</span>
               <span class="tag soft">{{ tituloSemestre }}</span>
@@ -170,8 +194,12 @@
                     </div>
                   </div>
 
-                  <button class="btn-detalles secondary" type="button" :disabled="!resourceUrl(r)"
-                    @click="abrirUrl(resourceUrl(r))">
+                  <button
+                    class="btn-detalles secondary"
+                    type="button"
+                    :disabled="!resourceUrl(r)"
+                    @click="abrirUrl(resourceUrl(r))"
+                  >
                     Abrir
                   </button>
                 </div>
@@ -188,15 +216,14 @@
 import axios from "axios";
 import { RouterLink } from "vue-router";
 import {
-  obtenerTodosFachada,
-  obtenerPorIdFachada,
+  obtenerTodosConTemasFachada,
+  obtenerPorIdConTemasFachada,
   normalizarDescripcion,
 } from "../client/Materias";
 import { getUsuarioSesion } from "../client/UserClient.js";
 import { listarRutaPorSemestreMateriaFachada } from "../client/UserResourceClient.js";
 import "../styles/global.css";
-import "../styles/RutaAprendizaje.css";
-// 🔧 AJUSTA si tu endpoint de recursos es distinto:
+
 const API_RECURSOS = "http://localhost:8080/api/recursos";
 
 export default {
@@ -211,28 +238,20 @@ export default {
       cargandoDetalle: false,
       errorMsg: "",
 
-      // ✅ sesión
       usuarioId: null,
 
-      // semestre y filtro
       semestreActivo: "PRIMERO",
       textoFiltro: "",
 
-      // modal detalle materia
       modalAbierto: false,
       materiaSeleccionada: null,
 
-      // ✅ guardados por usuario (RUTA)
       cargandoRuta: false,
-      rutaPorMateria: {}, // { materiaId: [resource, resource, ...] }
+      rutaPorMateria: {},
 
-      // modal guardados
       modalGuardados: false,
       materiaGuardados: null,
 
-
-      //Es enecesario cargar los semestres para que identifique cuantos existe
-      //y automaticamente se eactualiza en el frontEnd
       semestres: [
         { key: "PRIMERO", num: 1 },
         { key: "SEGUNDO", num: 2 },
@@ -250,7 +269,7 @@ export default {
   computed: {
     tituloSemestre() {
       const obj = this.semestres.find((x) => x.key === this.semestreActivo);
-      return obj ? `Periodo ${obj.num}` : "Semestre";
+      return obj ? `Semestre ${obj.num}` : "Semestre";
     },
 
     materiasPorSemestre() {
@@ -271,7 +290,6 @@ export default {
       });
     },
 
-    // ✅ Normaliza SIEMPRE para el modal (lista o texto)
     descripcionLista() {
       const desc = this.materiaSeleccionada?.descripcion;
       const out = normalizarDescripcion(desc);
@@ -296,29 +314,38 @@ export default {
     $route() {
       this.menuAbierto = false;
     },
-
-    // ✅ cuando cambie de semestre: vuelve a leer guardados desde BD
     semestreActivo() {
       this.cargarRutaUsuarioSemestre();
     },
   },
 
   methods: {
-    toggleMenu() {
-      this.menuAbierto = !this.menuAbierto;
-    },
-    cerrarMenu() {
-      this.menuAbierto = false;
+    // ✅ Temario helpers
+    temarioLista(m) {
+      const t =
+        m?.temario ||
+        m?.temas ||
+        m?.temarioAsignatura ||
+        m?.temario_asignatura ||
+        [];
+      if (Array.isArray(t)) return t.filter(Boolean);
+      if (typeof t === "string") {
+        return t
+          .split("\n")
+          .map((x) => x.trim())
+          .filter(Boolean);
+      }
+      return [];
     },
 
-    conteoPorSemestre(key) {
-      return this.materias.filter((m) => {
-        const nivel = (m.nivel || "").toString().trim().toUpperCase();
-        return nivel === key;
-      }).length;
+    temarioPreview(m, n = 4) {
+      return this.temarioLista(m).slice(0, n);
     },
 
-    // ✅ RESUELVE USUARIO ID REAL
+    limpiarNumeral(txt) {
+      return (txt || "").toString().replace(/^\s*\d+\s*[\)\.\-:]\s*/g, "").trim();
+    },
+
     resolverUsuarioId() {
       const u = getUsuarioSesion();
       const id = u?.id ?? u?.usu_id;
@@ -329,7 +356,8 @@ export default {
       this.cargando = true;
       this.errorMsg = "";
       try {
-        const data = await obtenerTodosFachada();
+        // ✅ trae asignaturas con temario
+        const data = await obtenerTodosConTemasFachada();
         this.materias = Array.isArray(data) ? data : [];
       } catch (e) {
         console.error(e);
@@ -339,26 +367,23 @@ export default {
       }
     },
 
-    // ✅ CLAVE: cargar desde BD lo guardado por usuario para este semestre (tipo RUTA)
     async cargarRutaUsuarioSemestre() {
       if (!this.usuarioId) return;
 
       this.cargandoRuta = true;
       try {
-        // 1) Trae relaciones usuario_recurso (tipo=RUTA) para el semestre actual
         const rels = await listarRutaPorSemestreMateriaFachada(
           this.usuarioId,
           this.semestreActivo,
           null
         );
 
-        const relaciones = Array.isArray(rels) ? rels : [];
+        const روابط = Array.isArray(rels) ? rels : [];
 
-        // 2) Agrupar por materiaId y recolectar recursoIds únicos
         const byMateria = {};
         const recursoIdsSet = new Set();
 
-        for (const r of relaciones) {
+        for (const r of روابط) {
           const materiaId = r?.materiaId;
           const recursoId = r?.recursoId;
 
@@ -371,15 +396,12 @@ export default {
 
         const recursoIds = Array.from(recursoIdsSet);
 
-        // 3) Traer detalles de cada recurso (para mostrar títulos/urls)
-        //    Si tienes un endpoint batch, aquí se optimiza. Por ahora: Promise.all
         const recursos = await Promise.all(
           recursoIds.map(async (id) => {
             try {
               const { data } = await axios.get(`${API_RECURSOS}/${id}`);
               return data;
             } catch (e) {
-              // si falla, devuelvo placeholder
               return { id, titulo: `Recurso ${id}`, url_archivo: null };
             }
           })
@@ -387,26 +409,21 @@ export default {
 
         const mapRec = new Map(recursos.map((x) => [x?.id, x]));
 
-        // 4) Convertir byMateria (ids) -> recursos completos
         const finalMap = {};
         for (const materiaId of Object.keys(byMateria)) {
           const ids = byMateria[materiaId] || [];
-          finalMap[materiaId] = ids
-            .map((rid) => mapRec.get(rid))
-            .filter(Boolean);
+          finalMap[materiaId] = ids.map((rid) => mapRec.get(rid)).filter(Boolean);
         }
 
         this.rutaPorMateria = finalMap;
       } catch (e) {
         console.error("Error cargando ruta por usuario:", e);
-        // no rompas la pantalla, solo limpia
         this.rutaPorMateria = {};
       } finally {
         this.cargandoRuta = false;
       }
     },
 
-    // ===== Helpers de UI para guardados =====
     guardadosPorMateria(materiaId) {
       if (!materiaId) return [];
       return this.rutaPorMateria?.[materiaId] || [];
@@ -416,17 +433,10 @@ export default {
       return this.guardadosPorMateria(materiaId).length;
     },
 
-    guardadosPreview(materiaId) {
-      return this.guardadosPorMateria(materiaId).slice(0, 2);
-    },
-
     abrirGuardadosMateria(m) {
       this.$router.push({
         path: "/casillero",
-        query: {
-          semestre: this.semestreActivo,
-          materiaId: m.id, // ✅ materiaId
-        },
+        query: { semestre: this.semestreActivo, materiaId: m.id },
       });
     },
 
@@ -435,15 +445,8 @@ export default {
       this.materiaGuardados = null;
     },
 
-    // url para abrir
     resourceUrl(r) {
-      return (
-        r?.url_archivo ||
-        r?.urlArchivo ||
-        r?.url ||
-        r?.rec_url_archivo ||
-        null
-      );
+      return r?.url_archivo || r?.urlArchivo || r?.url || r?.rec_url_archivo || null;
     },
 
     abrirUrl(url) {
@@ -451,14 +454,14 @@ export default {
       window.open(url, "_blank", "noopener");
     },
 
-    // ✅ trae detalle por ID (incluye descripción real)
     async abrirDetalles(m) {
       this.modalAbierto = true;
       this.materiaSeleccionada = m;
       this.cargandoDetalle = true;
 
       try {
-        const detalle = await obtenerPorIdFachada(m.id);
+        // ✅ trae detalle con temario
+        const detalle = await obtenerPorIdConTemasFachada(m.id);
 
         const descripcion =
           detalle?.descripcion ??
@@ -497,7 +500,7 @@ export default {
     }
 
     await this.cargarMaterias();
-    await this.cargarRutaUsuarioSemestre(); // ✅ carga guardados por usuario/semestre
+    await this.cargarRutaUsuarioSemestre();
   },
 };
 </script>

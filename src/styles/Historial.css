@@ -230,3 +230,8 @@
   transform: none;
   box-shadow: none;
 }
+
+.historial-page{
+  min-height: 100vh;
+  overflow: visible;     /* o simplemente quita overflow */
+}
