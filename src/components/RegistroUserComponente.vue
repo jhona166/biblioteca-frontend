@@ -18,7 +18,7 @@
         <input
           type="email"
           v-model.trim="form.correo"
-          placeholder="usuario@ejemplo.com"
+          placeholder="correo institucional o personal"
         />
       </label>
 

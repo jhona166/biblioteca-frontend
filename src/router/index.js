@@ -84,6 +84,12 @@ const routes = [
     component: RecuperarContraseniaPage,
     meta: { public: true },
   },
+  {
+    path: "/verificacion-cuenta",
+    name: "VerificacionCuenta",
+    component: () => import("../components/VerificacionCuenta.vue"),
+    meta: { public: true },
+  },
 
   {
     path: "/home",
@@ -153,17 +159,12 @@ const routes = [
     meta: { requiresAuth: true, roles: ["PROFESOR", "ADMIN"] },
   },
 
-
-
   {
     path: "/admin/areas",
     name: "AdminAreas",
     component: AdminAreasPage,
     meta: { requiresAuth: true, roles: ["PROFESOR", "ADMIN"] },
   },
-
-
-
 
   {
     path: "/admin/profesores",
